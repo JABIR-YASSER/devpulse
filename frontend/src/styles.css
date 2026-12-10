@@ -1,0 +1,245 @@
+:root {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  color: #edf2f8;
+  background: #0a0e14;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --muted: #8994a3;
+  --line: #202936;
+  --accent: #8ce7c2;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background: radial-gradient(ellipse at 50% 0, rgb(34 78 75 / 17%), transparent 48%), #0a0e14;
+}
+
+button,
+a {
+  font: inherit;
+}
+
+.app-shell {
+  width: min(1120px, calc(100% - 48px));
+  min-height: 100vh;
+  margin: 0 auto;
+}
+
+.topbar {
+  display: flex;
+  height: 82px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  color: #f2f5f8;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid #356357;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #173c35, #10211f);
+  color: var(--accent);
+  font-size: 15px;
+}
+
+.topbar-label,
+.eyebrow,
+.card-index,
+.card-state {
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+.topbar-label {
+  color: #768292;
+}
+
+.content {
+  padding: 94px 0 36px;
+}
+
+.hero {
+  max-width: 680px;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--accent);
+}
+
+.eyebrow-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 12px rgb(140 231 194 / 50%);
+}
+
+h1 {
+  margin: 22px 0 20px;
+  font-size: clamp(44px, 7vw, 76px);
+  font-weight: 600;
+  letter-spacing: -0.07em;
+  line-height: 0.99;
+}
+
+.hero-copy {
+  max-width: 560px;
+  margin: 0;
+  color: #a8b1bd;
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.connection-row {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 29px;
+}
+
+.status-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e3b766;
+}
+
+.status-online {
+  background: #75dfb2;
+  box-shadow: 0 0 12px rgb(117 223 178 / 55%);
+}
+
+.status-offline {
+  background: #f28c82;
+}
+
+.connection-label {
+  color: #d2d9e1;
+  font-size: 13px;
+}
+
+.retry-button {
+  padding: 4px 9px;
+  border: 1px solid #34404e;
+  border-radius: 5px;
+  background: transparent;
+  color: #cbd4de;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.retry-button:hover {
+  border-color: #658c80;
+  color: #fff;
+}
+
+.foundation-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 77px;
+}
+
+.foundation-card {
+  display: grid;
+  min-height: 164px;
+  grid-template-rows: auto 1fr auto;
+  padding: 19px 20px 17px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgb(19 28 39 / 94%), rgb(14 20 28 / 96%));
+}
+
+.card-index {
+  color: #657282;
+}
+
+.foundation-card h2 {
+  margin: 15px 0 7px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.foundation-card p {
+  max-width: 280px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.card-state {
+  justify-self: start;
+  margin-top: 15px;
+  color: var(--accent);
+  font-size: 9px;
+}
+
+.card-state-pending {
+  color: #8290a1;
+}
+
+.page-footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 38px;
+  color: #697585;
+  font-size: 11px;
+}
+
+@media (max-width: 700px) {
+  .content {
+    padding-top: 68px;
+  }
+
+  .foundation-grid {
+    grid-template-columns: 1fr;
+    margin-top: 52px;
+  }
+
+  .foundation-card {
+    min-height: 145px;
+  }
+}
+
+@media (max-width: 480px) {
+  .app-shell {
+    width: min(100% - 32px, 1120px);
+  }
+
+  .topbar-label {
+    font-size: 8px;
+  }
+
+  .page-footer {
+    flex-direction: column;
+    gap: 8px;
+  }
+}

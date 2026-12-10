@@ -1,0 +1,30 @@
+# Go build output and test artifacts
+/backend/bin/
+*.exe
+*.test
+*.out
+
+# Node.js dependencies and build output
+/node_modules/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.vite/
+npm-debug.log*
+
+# Local configuration and databases
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+
+# Coverage and logs
+/coverage/
+*.log
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
