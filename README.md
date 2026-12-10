@@ -63,17 +63,17 @@ The current backend is a small vertical slice: HTTP server to API router to heal
 
 ## Roadmap
 
-| Phase | Deliverable                       | Status      |
-| ----- | --------------------------------- | ----------- |
-| 1     | Repository and architecture setup | In progress |
-| 2     | Backend system collector          | Planned     |
-| 3     | REST API                          | Planned     |
-| 4     | WebSocket infrastructure          | Planned     |
-| 5     | React dashboard                   | Planned     |
-| 6     | Historical analytics              | Planned     |
-| 7     | Process monitoring                | Planned     |
-| 8     | Alert management                  | Planned     |
-| 9     | GPU provider integration          | Planned     |
-| 10    | Testing, CI/CD, and documentation | Planned     |
+| Phase | Deliverable                       | Status   |
+| ----- | --------------------------------- | -------- |
+| 1     | Repository and architecture setup | Complete |
+| 2     | Backend system collector          | Planned  |
+| 3     | REST API                          | Planned  |
+| 4     | WebSocket infrastructure          | Planned  |
+| 5     | React dashboard                   | Planned  |
+| 6     | Historical analytics              | Planned  |
+| 7     | Process monitoring                | Planned  |
+| 8     | Alert management                  | Planned  |
+| 9     | GPU provider integration          | Planned  |
+| 10    | Testing, CI/CD, and documentation | Planned  |
 
 For requirements and acceptance criteria, see [docs/SRS.md](docs/SRS.md).

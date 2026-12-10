@@ -2,8 +2,8 @@
 
 ## Prerequisites
 
-- Go 1.22 or newer.
-- Node.js 20 or newer and npm.
+- Go 1.26 or newer.
+- Node.js 20.19+ or 22.12+ and npm.
 - Git.
 
 The project targets Windows 10 and Windows 11. The commands below use PowerShell; the Go and npm commands also work in other shells.
