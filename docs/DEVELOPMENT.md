@@ -68,6 +68,12 @@ From the repository root:
 
 These run frontend ESLint, go vet, Prettier/gofmt checks, and the frontend/backend builds. The format:check command does not modify files.
 
+## Continuous integration
+
+GitHub Actions runs the backend and frontend checks as separate jobs. The workflow runs for pushes to `main`, `feat/**`, `feature/**`, and `chore/**`, and for pull requests targeting `main`. Both jobs install their language toolchains from the versions used by the repository: Go 1.26 from `backend/go.mod` and Node.js 24.15.0, which satisfies the frontend tooling requirements above. Go modules and npm packages are cached using their lock/manifests.
+
+The backend job runs `go test -count=1 ./...`, `go test -race -count=1 ./...`, `go vet ./...`, and a Windows amd64 cross-build. The frontend job installs the root and frontend dependencies with `npm ci`, then runs the frontend tests, ESLint, repository Prettier/gofmt checks, a standalone TypeScript project check, and the production frontend build. The race test runs on GitHub's Linux runner with its supported C toolchain.
+
 Direct Go equivalents from backend:
 
     go test ./...
