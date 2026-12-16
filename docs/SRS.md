@@ -115,10 +115,13 @@ The system MUST:
 
 The system MUST:
 - Detect available disk partitions.
+- Detect logical volumes mounted at drive letters or directory mount points, and report each logical volume once even when it has multiple mount paths.
 - Display total storage capacity.
 - Display used and available storage.
 - Collect disk read/write statistics where supported.
 - Handle removable or unavailable volumes.
+
+For the Windows MVP, disk partitions means local logical volumes, including drive-letter volumes and volumes mounted into directories. Remote SMB shares are network resources rather than disk partitions and are outside this requirement; inaccessible or unsupported local volumes must remain explicitly unavailable.
 
 ## FR-05: Network monitoring
 
@@ -349,8 +352,8 @@ Metrics service → Alert engine → Frontend notifications.
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | /api/v1/health | Backend health |
-| GET | /api/v1/system | System information |
-| GET | /api/v1/metrics/current | Current metrics |
+| GET | /api/v1/system | System information (planned; not implemented; currently included in /api/v1/metrics) |
+| GET | /api/v1/metrics | Current metrics snapshot (Milestone 3 endpoint) |
 | GET | /api/v1/metrics/history | Historical metrics |
 | GET | /api/v1/processes | Running processes |
 | GET | /api/v1/interfaces | Network interfaces |
@@ -362,6 +365,8 @@ Metrics service → Alert engine → Frontend notifications.
 | PUT | /api/v1/settings | Update settings |
 
 All endpoints must use consistent JSON response formats and appropriate HTTP status codes.
+
+Milestone 3 currently implements `GET /api/v1/health` and `GET /api/v1/metrics`. System metrics are included in the /api/v1/metrics snapshot; the separate `GET /api/v1/system` endpoint is planned and not implemented. The history, process, interface, alert, and settings endpoints above also remain planned and are not exposed by this milestone.
 
 ## WebSocket
 

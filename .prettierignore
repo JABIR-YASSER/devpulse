@@ -4,3 +4,5 @@ frontend/dist
 backend/bin
 package-lock.json
 frontend/package-lock.json
+# Preserve the supplied SRS as the authoritative requirements source.
+docs/SRS.md

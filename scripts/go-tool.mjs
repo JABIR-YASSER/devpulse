@@ -27,6 +27,24 @@ function listGoFiles(directory) {
   });
 }
 
+function checkGoFormat() {
+  const result = spawnSync('gofmt', ['-l', ...listGoFiles(backend)], {
+    cwd: backend,
+    encoding: 'utf8',
+  });
+  if (result.error) {
+    console.error('Could not run gofmt: ' + result.error.message);
+    process.exit(1);
+  }
+  if (result.status !== 0) {
+    process.exit(result.status ?? 1);
+  }
+  if (result.stdout.trim()) {
+    console.error('Go files need gofmt:\n' + result.stdout.trim());
+    process.exit(1);
+  }
+}
+
 switch (operation) {
   case 'run':
     run('go', ['run', './cmd/server'], backend);
@@ -41,7 +59,7 @@ switch (operation) {
     run('gofmt', ['-w', ...listGoFiles(backend)], backend);
     break;
   case 'fmt:check':
-    run('gofmt', ['-l', ...listGoFiles(backend)], backend);
+    checkGoFormat();
     break;
   case 'build': {
     const outputDirectory = path.join(backend, 'bin');

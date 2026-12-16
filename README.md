@@ -1,79 +1,66 @@
 # DevPulse
 
-DevPulse is a locally hosted system monitoring and performance analytics platform for Windows 10 and Windows 11. It is designed to grow into a lightweight alternative to traditional monitoring tools, with a Go service collecting system data and a React dashboard presenting it.
+DevPulse is a local-first system monitoring and performance analytics application for Windows 10 and Windows 11, built with a Go backend and a React + TypeScript frontend.
 
 ## Objectives
 
-- Provide clear, responsive views of CPU, memory, disk, network, process, and optional GPU activity.
-- Preserve historical readings in SQLite and make trends easy to explore.
-- Let users configure resource thresholds and review alerts.
-- Keep ordinary monitoring local, low overhead, and usable without administrator privileges.
-- Keep hardware collection behind interfaces so future Linux and macOS providers can be added.
+- Collect accurate CPU, memory, disk, network, and basic system information.
+- Keep collectors independent and testable so platform-specific providers can evolve.
+- Represent unsupported or unavailable readings explicitly; never substitute fabricated values.
+- Keep ordinary monitoring local and avoid requiring administrator privileges.
+- Preserve a clear path to future Linux and macOS providers.
 
 ## Project status
 
-Milestone 1 establishes the repository, documentation, Go HTTP service, and React + TypeScript development environment. The only backend route implemented in this milestone is GET /api/v1/health. Collectors, metric APIs, WebSockets, persistence, alerts, and monitoring screens are future work. The starter UI does not contain sample or fabricated readings.
+Milestone 1 provides the local Go HTTP health endpoint and React application shell.
 
-## Planned capabilities
+Milestone 2 added real, reusable CPU, memory, disk, network, and system collectors. Milestone 3 connects them to periodic backend collection, the read-only `GET /api/v1/metrics` endpoint, and a live React overview. The dashboard displays actual readings and explicit unavailable or partial states; it does not invent sample data.
 
-- Real-time CPU, memory, disk, network, process, and supported GPU monitoring.
-- Historical analytics with configurable retention.
-- Configurable threshold alerts.
-- Responsive dashboard with clear connection, loading, and error states.
-- Local-only backend by default.
+## Implemented monitoring engine
+
+- CPU total and per-core utilization sampled over a real configurable interval, logical and physical CPU counts, processor model, and reported frequency where available.
+- Physical memory totals, used, available, free, and calculated utilization.
+- Disk volumes and capacities, with physical-device I/O counters where supported. Windows uses read-only native volume APIs and reports physical-device I/O counters unavailable.
+- Network interface byte and packet counters, with throughput calculated from successive samples and actual elapsed time. The initial speed is unavailable while a baseline is established.
+- Basic OS, version, architecture, hostname, kernel, uptime, and logical CPU information where supported. Hostname and kernel version are redacted from the API response.
+- One-second default collection interval, configurable with `DEVPULSE_COLLECTION_INTERVAL`, context-aware orchestration, partial results, structured collection errors, and graceful cancellation.
+- Thread-safe latest snapshot and a metrics endpoint that reports 503 until the first collection completes.
+- Live overview for CPU, memory, disk volumes, network interfaces, and system details, refreshed through non-overlapping HTTP polling.
+
+Reported CPU frequency is provider information and is not presented as live frequency telemetry. Disk capacity and device I/O are separate measurements. WebSockets, historical database persistence, alerts, process monitoring, and GPU telemetry are not implemented in this milestone.
 
 ## Technology stack
 
-| Area                   | Technology                                          |
-| ---------------------- | --------------------------------------------------- |
-| Backend                | Go, standard library HTTP server for the foundation |
-| Frontend               | React, TypeScript, Vite                             |
-| Historical storage     | SQLite, planned                                     |
-| Realtime transport     | WebSocket, planned                                  |
-| System collection      | Platform-specific providers, planned                |
-| Formatting and quality | gofmt, go vet, Prettier, ESLint                     |
+| Area               | Technology                                         |
+| ------------------ | -------------------------------------------------- |
+| Backend            | Go 1.26, standard library HTTP server, gopsutil/v4 |
+| Frontend           | React, TypeScript, Vite                            |
+| Frontend tests     | Vitest, React Testing Library, jsdom               |
+| Backend tests      | Go standard testing package                        |
+| Historical storage | SQLite, planned                                    |
+| Realtime transport | WebSocket, planned                                 |
 
-The SRS recommends gopsutil, Gorilla WebSocket, modernc SQLite, chi, and zerolog for later backend work, plus Tailwind, Recharts, and Lucide React for the full frontend. They are intentionally not dependencies of the foundation milestone.
+The SRS recommends additional libraries for later milestones. They are not added until needed by their scope.
 
 ## Architecture
 
-The system follows clean architecture. Collection providers and storage adapters will sit behind interfaces; application services will own the use cases; HTTP and WebSocket handlers will translate between transport formats and application operations. The React app will communicate with the local API through a same-origin development proxy.
+The backend separates strongly typed metric models, gopsutil-backed collectors, and a monitoring service. Collectors can be injected independently for deterministic tests. The service runs a bounded fixed set of collectors and returns partial snapshots when one collector fails. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-The current backend is a small vertical slice: HTTP server to API router to health handler. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the planned boundaries and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for setup.
-
-## Repository layout
-
-    backend/
-      cmd/server/                 Application entry point
-      internal/api/               HTTP routes and handlers
-      internal/collector/         Future provider boundary
-      internal/metrics/           Future metric use cases and types
-      internal/storage/           Future persistence adapter
-      internal/alerts/            Future alert use cases
-      internal/config/            Future configuration boundary
-      internal/system/             Future system information provider
-      internal/websocket/          Future realtime transport
-      migrations/                  Future SQLite migrations
-      tests/                       Future integration tests
-    frontend/
-      src/                         React + TypeScript application
-    docs/
-    scripts/
-    .github/workflows/
+The HTTP server exposes `GET /api/v1/health` and `GET /api/v1/metrics`. The API reads the monitoring service's latest snapshot, redacts hostname and kernel version data, and sanitizes provider diagnostics. The frontend uses the Vite `/api` proxy and polls the metrics route once per second after each response completes. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for setup, tests, and smoke checks.
 
 ## Roadmap
 
-| Phase | Deliverable                       | Status   |
-| ----- | --------------------------------- | -------- |
-| 1     | Repository and architecture setup | Complete |
-| 2     | Backend system collector          | Planned  |
-| 3     | REST API                          | Planned  |
-| 4     | WebSocket infrastructure          | Planned  |
-| 5     | React dashboard                   | Planned  |
-| 6     | Historical analytics              | Planned  |
-| 7     | Process monitoring                | Planned  |
-| 8     | Alert management                  | Planned  |
-| 9     | GPU provider integration          | Planned  |
-| 10    | Testing, CI/CD, and documentation | Planned  |
+| Phase | Deliverable                                    | Status   |
+| ----- | ---------------------------------------------- | -------- |
+| 1     | Repository and architecture setup              | Complete |
+| 2     | Backend system collector and monitoring engine | Complete |
+| 3     | Current metrics REST API                       | Complete |
+| 4     | WebSocket infrastructure                       | Deferred |
+| 5     | Live metrics overview dashboard                | Complete |
+| 6     | Historical analytics                           | Planned  |
+| 7     | Process monitoring                             | Planned  |
+| 8     | Alert management                               | Planned  |
+| 9     | GPU provider integration                       | Planned  |
+| 10    | Broader testing, CI/CD, and documentation      | Planned  |
 
 For requirements and acceptance criteria, see [docs/SRS.md](docs/SRS.md).
