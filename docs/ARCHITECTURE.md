@@ -1,62 +1,84 @@
 # DevPulse Architecture
 
-## Goals and constraints
+## Goals and scope
 
-DevPulse is a local-first Windows application with future Linux and macOS support. The architecture separates system-specific collection from application rules, persistence, and transports. Unsupported measurements must be represented as unavailable when their providers are implemented; the application must never substitute invented readings.
+DevPulse is local-first and initially targets Windows 10 and Windows 11. Hardware collection is separated from application logic, storage, transport, and presentation so future platform providers can be added without changing the domain model.
 
-Milestone 1 deliberately implements only the health endpoint and a React application shell. It does not collect metrics, persist data, open a WebSocket, or evaluate alerts.
+Milestone 3 connects the existing monitoring engine to a local read-only metrics endpoint and a live overview dashboard. It does not add WebSockets, SQLite history, alerts, process management, or GPU telemetry.
 
-## Planned system view
+## Dependency direction
 
-System providers feed collection adapters. Adapters feed metric use cases. Use cases coordinate the REST API, WebSocket transport, SQLite storage, and alert rules. Historical queries and alert state are exposed to the React dashboard through the API and realtime transport.
+The metrics package contains platform-independent data types and normalization conventions. It does not import gopsutil, HTTP, or operating-system packages.
 
-## Clean architecture boundaries
+The collector package contains independent typed collectors and narrow provider interfaces. Production providers use gopsutil/v4 except for disk collection on Windows, which uses read-only kernel32 volume APIs. Tests inject deterministic provider implementations.
 
-### Domain and application
+The monitoring package coordinates typed collectors and returns a metrics snapshot. Its `SnapshotStore` publishes the latest completed snapshot behind a read/write mutex. The store has no HTTP, WebSocket, database, or frontend dependency.
 
-The metrics and alert packages will own domain types and business rules. Application services will coordinate collection, persistence, history queries, and alert evaluation. These layers should not import HTTP, WebSocket, SQLite, or operating-system packages.
+The API package is a transport adapter for health and current metrics. `GET /api/v1/metrics` reads the latest snapshot through a narrow source interface; it never calls collectors itself. Before the first completed snapshot it returns HTTP 503. Later snapshots return HTTP 200 and can include partial results with per-collector errors. The endpoint redacts hostname and kernel version data.
 
-### Ports and adapters
+## Metric models and serialization
 
-Interfaces will describe the operations the use cases require, such as reading a metric snapshot, storing a sample, querying history, or notifying subscribers. Platform-specific providers will implement collection interfaces. SQLite and transport handlers will be adapters around the application layer. Dependencies point inward toward domain and application rules.
+All timestamps are UTC. Memory and disk capacity are represented in bytes; network throughput is bytes per second; CPU and memory utilization percentages are in the range 0 through 100.
 
-### Transport
+Measurement[T] contains a pointer to the value, an Available flag, and an optional reason. A valid zero is encoded as an available zero; unsupported or missing data has no value and is marked unavailable. This avoids using zero as a missing-value sentinel.
 
-The REST API will expose the versioned paths in the SRS. WebSocket support will use /ws/v1/metrics when that phase begins. Transport handlers will validate inputs, map errors to HTTP status codes, and avoid embedding collection or persistence rules.
+CPU frequency is labeled as reported provider information. It is not a claim of live frequency telemetry. Memory total, used, available, and free values follow gopsutil's operating-system definitions. Available memory estimates what can be used without swapping and includes free memory. On Windows, gopsutil reports `Free` as the same value as `Available`; DevPulse preserves that provider result rather than implying those fields are distinct measurements on that platform.
 
-### Frontend
+Disk partition capacity and device I/O counters are separate. I/O counters are cumulative counters, not throughput. Windows does not report physical-device I/O counters in this milestone; non-Windows gopsutil counters use milliseconds for I/O times.
 
-The React application will keep presentation components separate from API access and domain-facing TypeScript types. The Vite development server proxies /api to the Go service on 127.0.0.1:8080; production hosting and packaging are future decisions.
+Network interface IDs use an OS interface index where available and fall back to the interface name. MAC addresses and interface addresses are not collected. Byte and packet counters are per interface. The first observation has unavailable speeds; later speeds use counter deltas divided by the measured elapsed time. Counter decreases, down interfaces, disappearance, reconnection, and invalid elapsed times establish a new baseline rather than producing negative or artificial rates. Baseline state is bounded to currently observed interfaces.
 
-## Implemented vertical slice
+## Collectors
 
-The browser calls GET /api/v1/health through the Vite development proxy. The proxy forwards to the Go server bound to 127.0.0.1:8080. The API router delegates to a health handler, which reports service liveness.
+The CPU collector uses gopsutil's interval-based CPU percent API and requests per-core samples. Total usage is the mean of the per-core percentages. The sampling interval is configurable and must be positive. Percentages are validated before returning a sample.
 
-The backend binds to 127.0.0.1:8080 by default. DEVPULSE_ADDR can override the listen address for development. The health handler is a liveness check only and does not report system metrics.
+The memory collector uses physical memory values and calculates usage percentage from used and total bytes. Zero total memory and inconsistent values are errors rather than fabricated percentages.
+
+The disk collector enumerates volumes, queries each capacity independently, and preserves accessible volumes when another is unavailable. Non-Windows builds use the gopsutil disk provider for partition capacity and physical-device I/O counters. Windows builds do not import gopsutil/disk: they enumerate volume GUID paths with `FindFirstVolumeW`/`FindNextVolumeW`, then use `GetVolumePathNamesForVolumeNameW` to discover drive-letter and directory mount paths. The volume GUID is the deduplication identity, so one volume with several mount paths appears once; a drive-letter path is preferred for display and capacity queries, then a directory mount path. Capacity uses `GetDiskSpaceInformationW` actual total and actual available allocation units, converted to bytes with checked arithmetic; caller/quota-limited fields are not used. Used bytes are calculated as actual total minus actual available only when both values and the conversion are valid. The provider does not fall back to `GetDiskFreeSpaceExW`, whose total-bytes value may reflect a user quota. `GetDiskSpaceInformationW` requires Windows 10 build 17763 (version 1809) or later; on earlier Windows 10 builds, unsupported filesystems, inaccessible volumes, or unavailable native APIs, capacity is marked unavailable. Volumes without a mount path use the GUID root for the query and do not expose the GUID in the metrics response. A failed query, including for a remote or unsupported volume, yields unavailable capacity rather than an estimate. Filesystem metadata failures remain warnings while capacity is collected where possible. Windows physical-device I/O counters are explicitly unavailable. The implementation uses read-only filesystem APIs without registry writes or elevation. `IOCTL_DISK_GET_LENGTH_INFO` is not used because direct volume-device access is restricted and may require administrator privileges. Removable volumes without media and inaccessible volumes can report capacity unavailable. Network shares are not local disk partitions and are outside FR-04; Windows volume APIs do not guarantee enumeration of remote SMB shares.
+
+The network collector joins gopsutil counters with interface metadata. Stable indexes are preferred; names are the fallback. Counters are never converted to rates without a previous observation.
+
+The system collector gathers basic host information and marks individual missing values unavailable. The metrics API redacts hostname and kernel version values. Provider diagnostic text is replaced with safe collector-level categories before the snapshot is serialized; internal logs may retain provider errors for local troubleshooting.
+
+## Collection orchestration
+
+The monitoring service defaults to a one-second interval, configurable at startup with `DEVPULSE_COLLECTION_INTERVAL` using Go duration syntax such as `750ms` or `2s`. `CollectOnce` runs a fixed set of five collectors concurrently and waits for all results. This bounds concurrency and allows unrelated collectors to return data when one fails. Failed collectors are omitted from the snapshot and represented in its Errors list. Recoverable per-volume or metadata problems remain as metric warnings.
+
+`Run` collects immediately, publishes each completed snapshot, then waits for the next interval. Collection cycles do not overlap. The server forwards each snapshot into `SnapshotStore`; HTTP readers receive a consistent copy under its read lock. Cancellation is triggered when shutdown begins and is passed to all collectors. The server waits for the collection loop and snapshot forwarder to stop, with a bounded timeout. Structured warnings use Go's standard log/slog package.
+
+## Cancellation and platform limitations
+
+CPU utilization uses a real sampling interval. gopsutil's PercentWithContext obtains CPU counters before and after the interval and uses a context-aware wait, so cancellation during the sampling wait returns promptly. Some gopsutil counter and metadata functions and the Windows native volume APIs are synchronous operating-system calls that cannot be interrupted mid-call; collectors check context before and after those calls, so cancellation may wait for the current call to return.
+
+Network rates are unavailable until a valid baseline exists. Disk I/O counters, CPU metadata, and other platform-specific readings may be unavailable depending on Windows edition, hardware, permissions, or provider support. The application does not request elevation; unsupported data is marked unavailable.
+
+Windows is the implementation and validation target for this milestone. Other operating systems use gopsutil's platform providers but have not been validated here. GPU telemetry is not implemented.
+
+Windows disk collection intentionally avoids the gopsutil disk package because its initializer attempts a registry write. The Windows build uses only the read-only volume APIs described above; consequently, physical-device I/O counters are unavailable on Windows in this implementation. Context cancellation is checked before and after native calls, but cannot interrupt a synchronous Windows API call already in progress.
+
+## Server lifecycle
+
+The server binds to 127.0.0.1:8080 by default. `DEVPULSE_ADDR` and `DEVPULSE_COLLECTION_INTERVAL` are development overrides. Monitoring starts with the server and stops when shutdown begins. The production serving path is testable with an injected listener. On os.Interrupt it cancels collection, calls `http.Server.Shutdown` with a five-second timeout, waits for active requests, and force-closes only if graceful shutdown times out.
 
 ## Repository mapping
 
-| Directory                  | Responsibility                                   | Milestone 1 state                   |
-| -------------------------- | ------------------------------------------------ | ----------------------------------- |
-| backend/cmd/server         | Process entry point and server lifecycle         | Implemented                         |
-| backend/internal/api       | HTTP routing and response mapping                | Health route implemented            |
-| backend/internal/collector | Hardware collection adapters                     | Reserved                            |
-| backend/internal/metrics   | Metric domain and use cases                      | Reserved                            |
-| backend/internal/system    | System information provider                      | Reserved                            |
-| backend/internal/storage   | SQLite persistence adapter                       | Reserved                            |
-| backend/internal/alerts    | Alert rules and persistence                      | Reserved                            |
-| backend/internal/websocket | Realtime transport                               | Reserved                            |
-| backend/internal/config    | Configuration loading                            | Listen address only, in entry point |
-| backend/migrations         | Versioned database migrations                    | Reserved                            |
-| frontend/src               | React application and UI boundaries              | Foundation shell                    |
-| docs                       | Requirements, architecture, and development docs | Implemented                         |
+| Directory                   | Responsibility                                   | Milestone 3 state                                 |
+| --------------------------- | ------------------------------------------------ | ------------------------------------------------- |
+| backend/cmd/server          | HTTP server, collection startup and lifecycle    | Background monitoring and graceful shutdown       |
+| backend/internal/metrics    | Typed metrics, availability and snapshots        | Implemented                                       |
+| backend/internal/collector  | Independent gopsutil provider adapters           | CPU, memory, disk, network, system implemented    |
+| backend/internal/monitoring | Bounded collection and latest snapshot           | Periodic collection and concurrent snapshot store |
+| backend/internal/api        | Versioned HTTP routes and response mapping       | Health and current metrics                        |
+| backend/internal/storage    | SQLite persistence adapter                       | Reserved                                          |
+| backend/internal/alerts     | Alert rules and persistence                      | Reserved                                          |
+| backend/internal/websocket  | Realtime transport                               | Deferred; dashboard polls REST                    |
+| frontend/src                | React live metrics overview and tests            | CPU, memory, disk, network and system readings    |
+| docs                        | Requirements, architecture, and development docs | Updated                                           |
 
 ## Security and runtime
 
-- Bind the HTTP server to loopback by default.
-- Keep API and hardware-provider inputs validated at their boundaries.
-- Validate WebSocket origins when that transport is introduced.
-- Use parameterized SQL when persistence is added.
-- Avoid shell execution for metric collection.
+- Bind the backend to loopback by default.
 - Do not require administrator privileges for ordinary monitoring.
-- Give the HTTP server a bounded header-read timeout and graceful shutdown.
+- Do not collect MAC addresses, interface addresses, disk serial numbers, or unrelated host identifiers.
+- Expose current readings only through the loopback `/api/v1/metrics` endpoint; redact hostname and kernel version and sanitize provider diagnostics.
+- Validate future API inputs, WebSocket origins, and use parameterized SQL when those layers are introduced.

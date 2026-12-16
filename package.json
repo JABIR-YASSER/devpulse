@@ -9,8 +9,11 @@
     "format": "prettier --write . && node scripts/go-tool.mjs fmt",
     "format:check": "prettier --check . && node scripts/go-tool.mjs fmt:check",
     "lint": "npm run lint --prefix frontend && node scripts/go-tool.mjs vet",
-    "test": "node scripts/go-tool.mjs test",
-    "build": "npm run build --prefix frontend && node scripts/go-tool.mjs build"
+    "test": "npm run test:backend && npm run test:frontend",
+    "build": "npm run build --prefix frontend && node scripts/go-tool.mjs build",
+    "test:backend": "node scripts/go-tool.mjs test",
+    "test:frontend": "npm run test --prefix frontend",
+    "test:integration": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-test.ps1"
   },
   "devDependencies": {
     "prettier": "^3.0.0"
