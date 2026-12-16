@@ -275,7 +275,7 @@ describe('live metrics dashboard', () => {
     render(<App />);
     expect(metricsRequestCount()).toBe(1);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000);
+      await vi.advanceTimersByTimeAsync(1000);
     });
     expect(metricsRequestCount()).toBe(1);
 
@@ -304,5 +304,64 @@ describe('live metrics dashboard', () => {
     expect(metricsSignal?.aborted).toBe(false);
     unmount();
     expect(metricsSignal?.aborted).toBe(true);
+  });
+
+  it('recovers polling after a timed out metrics request', async () => {
+    vi.useFakeTimers();
+    let resolveFirst!: (response: Response) => void;
+    fetchMock.mockImplementation((input) => {
+      if (requestPath(input) === '/api/v1/health')
+        return Promise.resolve(jsonResponse({ status: 'ok' }));
+      if (metricsRequestCount() === 1) {
+        return new Promise<Response>((resolve) => {
+          resolveFirst = resolve;
+        });
+      }
+      return Promise.resolve(jsonResponse(sampleSnapshot()));
+    });
+    render(<App />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('timed out');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(screen.getByText('Live metrics')).toBeInTheDocument();
+    expect(metricsRequestCount()).toBe(2);
+
+    const obsoleteSnapshot = sampleSnapshot();
+    obsoleteSnapshot.cpu!.total_usage_percent = available(99.9);
+    await act(async () => {
+      resolveFirst(jsonResponse(obsoleteSnapshot));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByText('34.5%')).toBeInTheDocument();
+    expect(screen.queryByText('99.9%')).not.toBeInTheDocument();
+  });
+
+  it('recovers polling after a transient metrics error without overlapping requests', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation((input) => {
+      if (requestPath(input) === '/api/v1/health')
+        return Promise.resolve(jsonResponse({ status: 'ok' }));
+      return metricsRequestCount() === 1
+        ? Promise.resolve(jsonResponse({ status: 'error' }, 503))
+        : Promise.resolve(jsonResponse(sampleSnapshot()));
+    });
+
+    render(<App />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('HTTP 503');
+    expect(metricsRequestCount()).toBe(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(screen.getByText('Live metrics')).toBeInTheDocument();
+    expect(metricsRequestCount()).toBe(2);
   });
 });

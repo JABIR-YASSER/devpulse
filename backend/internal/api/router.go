@@ -8,5 +8,5 @@ func NewRouter(source SnapshotSource) http.Handler {
 	mux.HandleFunc("/api/v1/health", HealthHandler)
 	mux.Handle("/api/v1/metrics", MetricsHandler(source))
 
-	return mux
+	return SecurityMiddleware(mux)
 }

@@ -54,6 +54,8 @@ func TestRealHostMetrics(t *testing.T) {
 	latest := monitoring.NewSnapshotStore()
 	latest.Store(first)
 	apiRequest := httptest.NewRequest(http.MethodGet, "/api/v1/metrics", nil)
+	apiRequest.RemoteAddr = "127.0.0.1:54321"
+	apiRequest.Host = "127.0.0.1:8080"
 	apiResponse := httptest.NewRecorder()
 	api.NewRouter(latest).ServeHTTP(apiResponse, apiRequest)
 	if apiResponse.Code != http.StatusOK {

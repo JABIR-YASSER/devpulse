@@ -90,6 +90,12 @@ This checks that the frontend shell remains available while direct and proxied h
 
 The script uses the default local ports 8080 and 5173. Stop any process already using either port before starting the smoke test.
 
+## Local API access protections
+
+The Go server binds to `127.0.0.1` by default, and both `/api/v1/health` and `/api/v1/metrics` additionally require the TCP remote peer to be a loopback IP. Forwarded headers such as `X-Forwarded-For` are ignored. The HTTP Host must be `localhost` or a loopback IP literal (IPv4 or bracketed IPv6), optionally with a valid port. A supplied Origin must be a matching HTTP origin; default port 80 is treated as equivalent to an omitted port. HTTPS, opaque `null`, malformed, and cross-origin values are rejected. This policy assumes direct local access and does not trust a reverse proxy.
+
+Health and metrics requests use a five-second client-side deadline that covers response parsing. Unmounting or replacing a polling effect aborts its request. Cancellation does not display as a network error; timeouts are reported distinctly. Polling waits for the current request to settle before scheduling the next one, then continues after transient failures, without overlapping requests.
+
 ## Health endpoint
 
     Invoke-RestMethod http://127.0.0.1:8080/api/v1/health

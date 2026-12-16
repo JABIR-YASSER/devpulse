@@ -78,7 +78,9 @@ The server binds to 127.0.0.1:8080 by default. `DEVPULSE_ADDR` and `DEVPULSE_COL
 ## Security and runtime
 
 - Bind the backend to loopback by default.
+- The API middleware requires the TCP peer address to be loopback and the Host authority to be `localhost` or a loopback IP literal, optionally with a valid port. It ignores forwarded client-address headers. If Origin is supplied, it must be a same-origin HTTP origin, including an equivalent default port; opaque `null`, HTTPS, malformed, or mismatched origins are rejected. These checks apply to both health and metrics routes and return structured errors before handlers run. They complement, but do not replace, loopback binding and are not designed to trust custom reverse proxies.
 - Do not require administrator privileges for ordinary monitoring.
 - Do not collect MAC addresses, interface addresses, disk serial numbers, or unrelated host identifiers.
 - Expose current readings only through the loopback `/api/v1/metrics` endpoint; redact hostname and kernel version and sanitize provider diagnostics.
+- The frontend applies a five-second deadline to health and metrics requests, including response-body parsing. Component cleanup aborts in-flight fetches; timeout errors are distinct from parent/unmount cancellation, and deadline timers and abort listeners are cleared on completion. Metrics polling schedules the next request only after the current request settles, so timeouts and transient failures recover without overlapping requests. A metrics failure does not override the independent health endpoint state.
 - Validate future API inputs, WebSocket origins, and use parameterized SQL when those layers are introduced.

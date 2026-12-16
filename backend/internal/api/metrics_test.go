@@ -46,7 +46,7 @@ func TestMetricsHandlerReturnsLatestSnapshotAndRedactsHostname(t *testing.T) {
 		}},
 	})
 
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/metrics", nil)
+	request := loopbackRequest(http.MethodGet, "/api/v1/metrics")
 	response := httptest.NewRecorder()
 	NewRouter(store).ServeHTTP(response, request)
 
@@ -91,7 +91,7 @@ func TestMetricsHandlerReturnsLatestSnapshotAndRedactsHostname(t *testing.T) {
 
 func TestMetricsHandlerReturnsServiceUnavailableBeforeFirstSnapshot(t *testing.T) {
 	store := monitoring.NewSnapshotStore()
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/metrics", nil)
+	request := loopbackRequest(http.MethodGet, "/api/v1/metrics")
 	response := httptest.NewRecorder()
 
 	NewRouter(store).ServeHTTP(response, request)
@@ -117,7 +117,7 @@ func TestMetricsHandlerPreservesPartialSnapshotsAndCollectionErrors(t *testing.T
 			Collector: "memory", Operation: "collect", Recoverable: true, Message: "provider unavailable",
 		}},
 	})
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/metrics", nil)
+	request := loopbackRequest(http.MethodGet, "/api/v1/metrics")
 	response := httptest.NewRecorder()
 
 	NewRouter(store).ServeHTTP(response, request)
@@ -162,7 +162,7 @@ func TestMetricsHandlerSanitizesProviderDiagnostics(t *testing.T) {
 			Message: "SECRET_DIAGNOSTIC_9F0A",
 		}},
 	})
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/metrics", nil)
+	request := loopbackRequest(http.MethodGet, "/api/v1/metrics")
 	response := httptest.NewRecorder()
 	NewRouter(store).ServeHTTP(response, request)
 
@@ -186,7 +186,7 @@ func TestMetricsHandlerSanitizesProviderDiagnostics(t *testing.T) {
 }
 
 func TestMetricsHandlerRejectsNonGetMethod(t *testing.T) {
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/metrics", nil)
+	request := loopbackRequest(http.MethodPost, "/api/v1/metrics")
 	response := httptest.NewRecorder()
 
 	NewRouter(monitoring.NewSnapshotStore()).ServeHTTP(response, request)

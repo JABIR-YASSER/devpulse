@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { fetchMetrics, METRICS_REFRESH_INTERVAL_MS, MetricsRequestError } from './services/metrics';
+import { fetchHealth, fetchMetrics, METRICS_REFRESH_INTERVAL_MS } from './services/metrics';
 import type { Measurement, MetricsSnapshot } from './types/metrics';
 
 type BackendStatus = 'checking' | 'online' | 'offline';
@@ -80,14 +80,10 @@ function App() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/v1/health', { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error('Health request failed');
-        return response.json() as Promise<{ status: string }>;
-      })
-      .then((health) => {
+    fetchHealth(controller.signal)
+      .then((healthy) => {
         if (!controller.signal.aborted) {
-          setBackendStatus(health.status === 'ok' ? 'online' : 'offline');
+          setBackendStatus(healthy ? 'online' : 'offline');
         }
       })
       .catch((error: unknown) => {
@@ -114,9 +110,6 @@ function App() {
       } catch (error: unknown) {
         if (controller.signal.aborted || (error instanceof Error && error.name === 'AbortError'))
           return;
-        setBackendStatus(
-          error instanceof MetricsRequestError && error.status !== undefined ? 'online' : 'offline',
-        );
         setMetricsError(error instanceof Error ? error.message : 'Metrics are unavailable.');
       } finally {
         if (!controller.signal.aborted) {

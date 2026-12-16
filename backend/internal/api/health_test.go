@@ -7,8 +7,15 @@ import (
 	"testing"
 )
 
+func loopbackRequest(method, target string) *http.Request {
+	r := httptest.NewRequest(method, target, nil)
+	r.RemoteAddr = "127.0.0.1:54321"
+	r.Host = "127.0.0.1:8080"
+	return r
+}
+
 func TestHealthHandlerReturnsServiceStatus(t *testing.T) {
-	request := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
+	request := loopbackRequest(http.MethodGet, "/api/v1/health")
 	response := httptest.NewRecorder()
 
 	NewRouter(nil).ServeHTTP(response, request)
@@ -30,7 +37,7 @@ func TestHealthHandlerReturnsServiceStatus(t *testing.T) {
 }
 
 func TestHealthHandlerRejectsNonGetMethods(t *testing.T) {
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/health", nil)
+	request := loopbackRequest(http.MethodPost, "/api/v1/health")
 	response := httptest.NewRecorder()
 
 	NewRouter(nil).ServeHTTP(response, request)
